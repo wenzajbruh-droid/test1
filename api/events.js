@@ -1,5 +1,14 @@
 // tiktok-live-connector v1 (CommonJS) -> aman di Vercel
-const { WebcastPushConnection } = require('tiktok-live-connector');
+const lib = require('tiktok-live-connector');
+const { WebcastPushConnection } = lib;
+
+// API key Euler Stream (dari environment variable Vercel, jangan ditulis di kode)
+const EULER_KEY = process.env.EULER_API_KEY;
+if (EULER_KEY) {
+  const cfg = lib.signatureProvider && lib.signatureProvider.config;
+  if (cfg) cfg.extraParams = Object.assign({}, cfg.extraParams, { apiKey: EULER_KEY });
+  if (lib.SignConfig) lib.SignConfig.apiKey = EULER_KEY; // kompatibel versi lain
+}
 
 module.exports = function handler(req, res) {
   const url = new URL(req.url, 'http://localhost');
