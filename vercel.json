@@ -1,8 +1,0 @@
-{
-  "functions": {
-    "api/events.js": { "maxDuration": 300 }
-  },
-  "rewrites": [
-    { "source": "/events", "destination": "/api/events" }
-  ]
-}

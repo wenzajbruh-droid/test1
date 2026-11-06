@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Kontrol Live Comment Overlay</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --fg:#1b1d22; --mut:#6b7280; --br:#e3e5ea; --ac:#4f46e5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14161b; --card:#1d2027; --fg:#eceef2; --mut:#9aa1ae; --br:#2c303a; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 20px; color: var(--mut); }
+  .card { background:var(--card); border:1px solid var(--br); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .card h2 { font-size:16px; margin:0 0 12px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  input[type=text], input[type=number] { flex:1; min-width:180px; padding:9px 11px; border-radius:8px; border:1px solid var(--br); background:transparent; color:inherit; font:inherit; }
+  button { padding:9px 14px; border-radius:8px; border:1px solid var(--br); background:transparent; color:inherit; font:inherit; cursor:pointer; }
+  button.primary { background:var(--ac); color:#fff; border-color:var(--ac); }
+  button:hover { filter:brightness(1.1); }
+  .pill { display:inline-block; padding:2px 10px; border-radius:999px; font-size:13px; background:var(--br); }
+  .pill.connected { background:#16a34a; color:#fff; } .pill.error { background:#dc2626; color:#fff; }
+  .pill.connecting { background:#d97706; color:#fff; }
+  code { background:var(--br); padding:2px 6px; border-radius:6px; word-break:break-all; }
+  label { display:inline-flex; align-items:center; gap:6px; margin-right:12px; }
+  .opts { display:flex; flex-wrap:wrap; gap:12px 16px; align-items:center; margin-bottom:12px; }
+  .opts input[type=number] { width:80px; min-width:0; flex:none; }
+  iframe { width:100%; height:320px; border:1px solid var(--br); border-radius:10px; background:#2b2f3a; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Live Comment Overlay</h1>
+  <p class="sub">Tampilkan komentar live TikTok &amp; YouTube di OBS / browser.</p>
+
+  <div class="card">
+    <h2>Kunci admin</h2>
+    <div class="row">
+      <input id="key" type="password" placeholder="ADMIN_KEY dari backend (kosongkan jika lokal)" autocomplete="off" style="flex:1;min-width:180px;padding:9px 11px;border-radius:8px;border:1px solid var(--br);background:transparent;color:inherit;font:inherit">
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>TikTok <span id="st-tiktok" class="pill">terputus</span></h2>
+    <div class="row">
+      <input id="tt" type="text" placeholder="username TikTok (tanpa @)">
+      <button class="primary" data-c="tiktok">Hubungkan</button>
+      <button data-d="tiktok">Putus</button>
+    </div>
+    <div id="dt-tiktok" style="color:var(--mut);margin-top:6px"></div>
+  </div>
+
+  <div class="card">
+    <h2>YouTube <span id="st-youtube" class="pill">terputus</span></h2>
+    <div class="row">
+      <input id="yt" type="text" placeholder="URL live / ID video / ID channel (UC...)">
+      <button class="primary" data-c="youtube">Hubungkan</button>
+      <button data-d="youtube">Putus</button>
+    </div>
+    <div id="dt-youtube" style="color:var(--mut);margin-top:6px"></div>
+  </div>
+
+  <div class="card">
+    <h2>Pengaturan overlay</h2>
+    <div class="opts">
+      <label>Maks pesan <input id="o-max" type="number" value="30" min="5" max="100"></label>
+      <label>Ukuran font <input id="o-size" type="number" value="18" min="10" max="48"></label>
+      <label>Hapus otomatis (dtk) <input id="o-ttl" type="number" value="0" min="0"></label>
+    </div>
+    <div class="opts">
+      <label><input id="o-sound" type="checkbox"> Bunyi gift</label>
+      <label><input id="o-events" type="checkbox" checked> Follow / like</label>
+      <label><input id="o-join" type="checkbox"> Tampilkan join</label>
+      <label><input id="o-bg" type="checkbox"> Latar pratinjau</label>
+    </div>
+    <p>URL untuk OBS Browser Source (lebar 500, tinggi 800 disarankan):</p>
+    <p><code id="url"></code></p>
+    <div class="row">
+      <button id="copy">Salin URL</button>
+      <button id="clear">Bersihkan layar overlay</button>
+      <button id="demo">Pratinjau demo</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Pratinjau</h2>
+    <iframe id="prev" title="pratinjau"></iframe>
+  </div>
+</main>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/socket.io-client@4.7.5/dist/socket.io.min.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+// Panel hanya memakai alamat dari config.js (bukan dari URL), supaya kunci admin tidak bisa dibelokkan.
+const BACKEND = window.BACKEND_URL || '';
+let socket;
+function openSocket() {
+  if (socket) socket.close();
+  const auth = { key: $('key').value };
+  socket = BACKEND ? io(BACKEND, { auth }) : io({ auth });
+  socket.on('status', ({ platform, state, detail }) => {
+    const p = $('st-' + platform);
+    p.textContent = state;
+    p.className = 'pill ' + state;
+    $('dt-' + platform).textContent = detail || '';
+  });
+}
+try { $('key').value = sessionStorage.getItem('adminKey') || ''; } catch (_) {}
+$('key').addEventListener('change', () => {
+  try { sessionStorage.setItem('adminKey', $('key').value); } catch (_) {}
+  openSocket();
+});
+openSocket();
+
+document.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => {
+  const p = b.dataset.c;
+  socket.emit('connect-platform', { platform: p, id: $(p === 'tiktok' ? 'tt' : 'yt').value });
+});
+document.querySelectorAll('[data-d]').forEach((b) => b.onclick = () =>
+  socket.emit('disconnect-platform', { platform: b.dataset.d }));
+
+let demo = false;
+function overlayUrl(forPreview) {
+  const u = new URL('overlay.html', location.href);
+  const s = u.searchParams;
+  if (BACKEND) s.set('server', BACKEND);
+  s.set('max', $('o-max').value);
+  s.set('size', $('o-size').value);
+  if (+$('o-ttl').value) s.set('ttl', $('o-ttl').value);
+  if ($('o-sound').checked) s.set('sound', '1');
+  if (!$('o-events').checked) s.set('events', '0');
+  if ($('o-join').checked) s.set('join', '1');
+  if ($('o-bg').checked || forPreview) s.set('bg', '1');
+  if (forPreview && demo) s.set('demo', '1');
+  return u.toString();
+}
+function refresh() {
+  const link = overlayUrl(false);
+  $('url').textContent = link;
+  $('prev').src = overlayUrl(true);
+}
+document.querySelectorAll('.card input').forEach((i) => i.addEventListener('input', refresh));
+$('copy').onclick = () => navigator.clipboard.writeText($('url').textContent);
+$('clear').onclick = () => socket.emit('overlay-command', { type: 'clear' });
+$('demo').onclick = () => { demo = !demo; $('demo').textContent = demo ? 'Matikan demo' : 'Pratinjau demo'; refresh(); };
+refresh();
+</script>
+</body>
+</html>

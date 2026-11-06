@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: live-comment-overlay-backend
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: ADMIN_KEY
+        sync: false          # isi sendiri di dashboard Render
+      - key: ALLOWED_ORIGIN
+        sync: false          # contoh: https://nama-proyek.vercel.app
