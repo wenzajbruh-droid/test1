@@ -34,7 +34,18 @@ module.exports = async function handler(req, res) {
     return res.end();
   }
 
-  const conn = new TikTokLiveConnection(username);
+  let conn;
+  try {
+    conn = new TikTokLiveConnection(username, {
+      processInitialData: true,
+      fetchRoomInfoOnConnect: true,
+      enableExtendedGiftInfo: false
+    });
+  } catch (err) {
+    console.error('TikTokLiveConnection init error:', err && err.stack);
+    send('fail', { message: 'Init gagal: ' + ((err && err.message) || err) });
+    return res.end();
+  }
 
   conn.connect()
     .then(state => send('connected', { roomId: state.roomId }))
