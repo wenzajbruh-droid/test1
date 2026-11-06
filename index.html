@@ -127,6 +127,7 @@
         let eventSource = null;
         let isConnected = false;
         let isConnecting = false;
+        let announced = false;
 
         const testMessages = [
             { user: "Budi_Gamer99", msg: "Halo bang! Semangat live streamingnya 🔥", gift: false },
@@ -206,6 +207,7 @@
             if (!username) { alert("Silakan masukkan username TikTok yang valid!"); return; }
 
             isConnecting = true;
+            announced = false;
             connectBtnText.innerText = "Batal";
             updateStatus('connecting', `Menghubungkan ke @${username}...`);
 
@@ -217,7 +219,7 @@
                 isConnecting = false;
                 setButton(true);
                 updateStatus('connected', `Terhubung: @${username}`);
-                appendComment("System", `Berhasil terhubung ke Live @${username}! Room ID: ${d.roomId}`);
+                if (!announced) { announced = true; appendComment("System", `Berhasil terhubung ke Live @${username}! Room ID: ${d.roomId}`); }
             });
 
             eventSource.addEventListener('chat', e => {
