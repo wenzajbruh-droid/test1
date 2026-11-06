@@ -1,4 +1,6 @@
-const { TikTokLiveConnection, WebcastEvent } = require('tiktok-live-connector');
+// tiktok-live-connector v2 hanya ESM -> harus dimuat dengan import() dinamis
+let libPromise;
+const loadLib = () => (libPromise ||= import('tiktok-live-connector'));
 
 function pick(d) {
   const u = d.user || {};
@@ -9,7 +11,7 @@ function pick(d) {
   };
 }
 
-module.exports = function handler(req, res) {
+module.exports = async function handler(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const username = (url.searchParams.get('username') || '').replace('@', '').trim();
 
@@ -23,6 +25,14 @@ module.exports = function handler(req, res) {
   send('hello', {});
 
   if (!username) { send('fail', { message: 'Username kosong' }); return res.end(); }
+
+  let TikTokLiveConnection, WebcastEvent;
+  try {
+    ({ TikTokLiveConnection, WebcastEvent } = await loadLib());
+  } catch (err) {
+    send('fail', { message: 'Gagal memuat library: ' + ((err && err.message) || err) });
+    return res.end();
+  }
 
   const conn = new TikTokLiveConnection(username);
 
