@@ -2,17 +2,17 @@ import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
 import { useMemo } from 'react';
 import { highlightCode } from './highlight';
 
-const FULL_CODE = `const greet = (name: string) => {\n  console.log(\`Hello, \${name}!\`);\n};\n\ngreet('World');`;
+const DEFAULT_CODE = `const greet = (name: string) => {\n  console.log(\`Hello, \${name}!\`);\n};\n\ngreet('World');`;
 const LANG = 'typescript';
 const THEME = 'github-dark';
 
-export const CodeTyping: React.FC = () => {
+export const CodeTyping: React.FC<{ code?: string }> = ({ code = DEFAULT_CODE }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  const tokens = useMemo(() => highlightCode(FULL_CODE, LANG, THEME), []);
+  const tokens = useMemo(() => highlightCode(code, LANG, THEME), [code]);
 
-  const totalChars = FULL_CODE.length;
+  const totalChars = code.length;
   const charsPerFrame = totalChars / (4 * fps);
   const visibleChars = Math.min(totalChars, Math.floor(frame * charsPerFrame));
 
