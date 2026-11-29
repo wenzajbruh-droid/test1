@@ -1,4 +1,4 @@
-import { getRenderProgress } from '@remotion/vercel';
+import { getRenderProgress } from '../../../../vendor/remotion-vercel.mjs';
 import { NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';

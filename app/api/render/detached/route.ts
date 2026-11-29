@@ -1,4 +1,4 @@
-import { createSandbox, addBundleToSandbox, renderMediaOnVercel } from '@remotion/vercel';
+import { createSandbox, addBundleToSandbox, renderMediaOnVercel } from '../../../../vendor/remotion-vercel.mjs';
 import { NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
